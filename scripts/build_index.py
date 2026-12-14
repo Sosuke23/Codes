@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_JS = ROOT / "data" / "algorithms.js"
 
-EXCLUDED_DIRS = {".git", ".vscode", ".github", "data", "scripts", "node_modules"}
+EXCLUDED_DIRS = {".git", ".vscode", ".github", "_site", "data", "scripts", "node_modules"}
 EXCLUDED_EXTS = {".out", ".exe", ".o", ".obj", ".bin", ".class", ".pyc"}
 EXCLUDED_FILES = {"index.html", "styles.css", "app.js", "README.md", "LICENSE", "CODE_OF_CONDUCT.md", "SECURITY.md"}
 
