@@ -4,18 +4,22 @@
   const elements = {
     totalCount: document.getElementById("total-count"),
     searchInput: document.getElementById("search-input"),
-    categoryChips: document.getElementById("category-chips"),
+    categoryTabs: document.getElementById("category-tabs"),
     algoList: document.getElementById("algo-list"),
-    algoCategory: document.getElementById("algo-category"),
+    crumbCategory: document.getElementById("crumb-category"),
+    crumbFile: document.getElementById("crumb-file"),
     algoPath: document.getElementById("algo-path"),
     algoLines: document.getElementById("algo-lines"),
+    algoLang: document.getElementById("algo-lang"),
     algoName: document.getElementById("algo-name"),
-    codeBlock: document.getElementById("code-block"),
-    codeContent: document.getElementById("code-content"),
+    codeTable: document.getElementById("code-table"),
+    codeBody: document.getElementById("code-body"),
     codeScroll: document.getElementById("code-scroll"),
     copyBtn: document.getElementById("copy-btn"),
+    copyLabel: document.getElementById("copy-label"),
     wrapToggle: document.getElementById("wrap-toggle"),
     themeToggle: document.getElementById("theme-toggle"),
+    repoHome: document.getElementById("repo-home"),
     sidebar: document.getElementById("sidebar"),
     sidebarBackdrop: document.getElementById("sidebar-backdrop"),
     openSidebar: document.getElementById("open-sidebar"),
@@ -27,6 +31,7 @@
     query: "",
     selectedId: null,
     wrapped: false,
+    collapsedFolders: new Set(),
     theme: localStorage.getItem("codes-theme") || "dark",
   };
 
@@ -115,15 +120,16 @@
       algo.language === "cpp" ? highlightCpp(normalized) : escapeHtml(normalized);
 
     const lines = highlighted.split("\n");
-    const html = lines
+    const rows = lines
       .map(
         (lineHtml, index) =>
-          `<span class="code-line"><span class="line-num">${index + 1}</span><span class="line-code">${lineHtml || " "}</span></span>`
+          `<tr><td class="line-num">${index + 1}</td><td class="line-code">${lineHtml || " "}</td></tr>`
       )
       .join("");
 
-    elements.codeContent.innerHTML = html;
+    elements.codeBody.innerHTML = rows;
     elements.codeScroll.scrollTop = 0;
+    elements.codeScroll.scrollLeft = 0;
   }
 
   function getFilteredAlgorithms() {
@@ -145,28 +151,27 @@
     });
   }
 
-  function renderCategoryChips() {
-    const counts = new Map();
-    for (const item of data) {
-      counts.set(item.category, (counts.get(item.category) || 0) + 1);
-    }
-
-    const categories = ["ALL", ...counts.keys()];
-    elements.categoryChips.innerHTML = "";
+  function renderCategoryTabs() {
+    const categories = ["ALL", ...new Set(data.map((item) => item.category))];
+    elements.categoryTabs.innerHTML = "";
 
     for (const cat of categories) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `chip${state.category === cat ? " active" : ""}`;
-      const count = cat === "ALL" ? data.length : counts.get(cat);
-      btn.textContent = `${cat === "ALL" ? "All" : cat} (${count})`;
+      btn.className = `filter-tab${state.category === cat ? " active" : ""}`;
+      btn.textContent = cat === "ALL" ? "All" : cat;
       btn.addEventListener("click", () => {
         state.category = cat;
-        renderCategoryChips();
+        renderCategoryTabs();
         renderList();
       });
-      elements.categoryChips.appendChild(btn);
+      elements.categoryTabs.appendChild(btn);
     }
+  }
+
+  function getExtensionLabel(filename) {
+    const dot = filename.lastIndexOf(".");
+    return dot > 0 ? filename.slice(dot + 1) : "cpp";
   }
 
   function renderList() {
@@ -176,46 +181,76 @@
     if (filtered.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
-      empty.textContent = "No matching algorithms found.";
+      empty.textContent = "No matching files.";
       elements.algoList.appendChild(empty);
       return;
     }
 
     const grouped = new Map();
     for (const item of filtered) {
-      if (!grouped.has(item.categoryLabel)) {
-        grouped.set(item.categoryLabel, []);
+      if (!grouped.has(item.category)) {
+        grouped.set(item.category, { label: item.categoryLabel, items: [] });
       }
-      grouped.get(item.categoryLabel).push(item);
+      grouped.get(item.category).items.push(item);
     }
 
-    for (const [label, items] of grouped) {
-      const heading = document.createElement("div");
-      heading.className = "group-heading";
-      heading.textContent = `${label} (${items.length})`;
-      elements.algoList.appendChild(heading);
+    const isSearching = state.query.trim().length > 0;
 
-      for (const item of items) {
+    for (const [catKey, group] of grouped) {
+      const folderEl = document.createElement("div");
+      const isCollapsed = !isSearching && state.collapsedFolders.has(catKey);
+      folderEl.className = `folder-group${isCollapsed ? " collapsed" : ""}`;
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "folder-toggle";
+      toggleBtn.innerHTML = `
+        <span class="folder-left">
+          <svg class="chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path fill="currentColor" d="M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z"/>
+          </svg>
+          <span>${escapeHtml(catKey)}/</span>
+        </span>
+        <span class="folder-count">${group.items.length}</span>
+      `;
+      toggleBtn.title = group.label;
+      toggleBtn.addEventListener("click", () => {
+        if (state.collapsedFolders.has(catKey)) {
+          state.collapsedFolders.delete(catKey);
+        } else {
+          state.collapsedFolders.add(catKey);
+        }
+        folderEl.classList.toggle("collapsed");
+      });
+
+      const itemsWrap = document.createElement("div");
+      itemsWrap.className = "folder-items";
+
+      for (const item of group.items) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `algo-item${item.id === state.selectedId ? " active" : ""}`;
+        btn.className = `tree-item${item.id === state.selectedId ? " active" : ""}`;
         btn.dataset.id = item.id;
+        btn.title = item.path;
 
         const nameEl = document.createElement("span");
-        nameEl.className = "algo-item-name";
+        nameEl.className = "tree-item-name";
         nameEl.textContent = item.name;
 
-        const fileEl = document.createElement("span");
-        fileEl.className = "algo-item-file";
-        fileEl.textContent = item.filename;
+        const extEl = document.createElement("span");
+        extEl.className = "tree-item-ext";
+        extEl.textContent = getExtensionLabel(item.filename);
 
-        btn.append(nameEl, fileEl);
+        btn.append(nameEl, extEl);
         btn.addEventListener("click", () => {
           selectAlgorithm(item.id);
           closeMobileSidebar();
         });
-        elements.algoList.appendChild(btn);
+        itemsWrap.appendChild(btn);
       }
+
+      folderEl.append(toggleBtn, itemsWrap);
+      elements.algoList.appendChild(folderEl);
     }
   }
 
@@ -226,20 +261,25 @@
     }
 
     state.selectedId = algo.id;
+    state.collapsedFolders.delete(algo.category);
+
     if (updateHash) {
       history.replaceState(null, "", `#${encodeURIComponent(algo.id)}`);
     }
 
-    elements.algoCategory.textContent = algo.categoryLabel;
+    elements.crumbCategory.textContent = algo.category;
+    elements.crumbCategory.dataset.category = algo.category;
+    elements.crumbFile.textContent = algo.filename;
     elements.algoPath.textContent = algo.path;
     elements.algoLines.textContent = `${algo.lines} lines`;
+    elements.algoLang.textContent = algo.language === "markdown" ? "Markdown" : "C++";
     elements.algoName.textContent = algo.name;
     document.title = `${algo.name} — Codes`;
 
     renderCodeLines(algo);
     renderList();
 
-    const activeBtn = elements.algoList.querySelector(".algo-item.active");
+    const activeBtn = elements.algoList.querySelector(".tree-item.active");
     if (activeBtn) {
       activeBtn.scrollIntoView({ block: "nearest" });
     }
@@ -264,17 +304,17 @@
         document.execCommand("copy");
         ta.remove();
       }
-      elements.copyBtn.textContent = "Copied!";
+      elements.copyLabel.textContent = "Copied";
       elements.copyBtn.classList.add("copied");
       setTimeout(() => {
-        elements.copyBtn.textContent = "Copy Code";
+        elements.copyLabel.textContent = "Copy";
         elements.copyBtn.classList.remove("copied");
-      }, 1500);
+      }, 1400);
     } catch {
-      elements.copyBtn.textContent = "Copy Failed";
+      elements.copyLabel.textContent = "Failed";
       setTimeout(() => {
-        elements.copyBtn.textContent = "Copy Code";
-      }, 1500);
+        elements.copyLabel.textContent = "Copy";
+      }, 1400);
     }
   }
 
@@ -282,7 +322,7 @@
     state.theme = theme;
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("codes-theme", theme);
-    elements.themeToggle.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    elements.themeToggle.textContent = theme === "dark" ? "Light" : "Dark";
   }
 
   function openMobileSidebar() {
@@ -296,9 +336,9 @@
   }
 
   function init() {
-    elements.totalCount.textContent = `${data.length} algorithms`;
+    elements.totalCount.textContent = `${data.length} files`;
     applyTheme(state.theme);
-    renderCategoryChips();
+    renderCategoryTabs();
 
     const hashId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
     const initial = data.find((item) => item.id === hashId) || data[0];
@@ -306,7 +346,8 @@
       selectAlgorithm(initial.id, false);
     } else {
       elements.algoName.textContent = "No algorithms indexed";
-      elements.codeContent.textContent = "Run: python scripts/build_index.py";
+      elements.codeBody.innerHTML =
+        '<tr><td class="line-num">1</td><td class="line-code">Run: python scripts/build_index.py</td></tr>';
     }
 
     elements.searchInput.addEventListener("input", (e) => {
@@ -314,12 +355,28 @@
       renderList();
     });
 
+    elements.crumbCategory.addEventListener("click", () => {
+      const cat = elements.crumbCategory.dataset.category;
+      if (!cat) return;
+      state.category = cat;
+      renderCategoryTabs();
+      renderList();
+    });
+
+    elements.repoHome.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.category = "ALL";
+      state.query = "";
+      elements.searchInput.value = "";
+      renderCategoryTabs();
+      renderList();
+    });
+
     elements.copyBtn.addEventListener("click", copyCurrentCode);
 
     elements.wrapToggle.addEventListener("click", () => {
       state.wrapped = !state.wrapped;
-      elements.codeBlock.classList.toggle("wrapped", state.wrapped);
-      elements.wrapToggle.textContent = `Wrap: ${state.wrapped ? "On" : "Off"}`;
+      elements.codeTable.classList.toggle("wrapped", state.wrapped);
       elements.wrapToggle.setAttribute("aria-pressed", String(state.wrapped));
     });
 
@@ -332,10 +389,17 @@
     elements.sidebarBackdrop.addEventListener("click", closeMobileSidebar);
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "/" && document.activeElement !== elements.searchInput) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const inSearch = document.activeElement === elements.searchInput;
+      if (e.key === "/" && !inSearch) {
         e.preventDefault();
         elements.searchInput.focus();
-      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && document.activeElement !== elements.searchInput) {
+      } else if (e.key === "Escape" && inSearch) {
+        elements.searchInput.blur();
+      } else if (e.key.toLowerCase() === "c" && !inSearch && !window.getSelection()?.toString()) {
+        copyCurrentCode();
+      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !inSearch) {
         const filtered = getFilteredAlgorithms();
         if (!filtered.length) return;
         const idx = filtered.findIndex((item) => item.id === state.selectedId);
