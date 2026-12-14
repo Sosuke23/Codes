@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Algorithm Library — Codes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Algorithm navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-badge">&lt;/&gt;</span>
+          <div>
+            <h1>Codes</h1>
+            <p class="subtitle" id="total-count">Algorithm Library</p>
+          </div>
+        </div>
+        <button class="icon-btn mobile-close" id="close-sidebar" type="button" aria-label="Close sidebar">
+          &times;
+        </button>
+      </div>
+
+      <div class="search-box">
+        <input
+          type="search"
+          id="search-input"
+          placeholder="Search algorithms or code... ( / )"
+          autocomplete="off"
+          aria-label="Search algorithms"
+        />
+      </div>
+
+      <div class="category-chips" id="category-chips" role="tablist" aria-label="Filter by category"></div>
+
+      <nav class="algo-list" id="algo-list" aria-label="Algorithms"></nav>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" id="open-sidebar" type="button" aria-label="Open sidebar">
+            &#9776;
+          </button>
+          <span class="topbar-hint">Select an algorithm to view its implementation</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-btn" id="theme-toggle" type="button" aria-label="Toggle color theme">
+            Light Mode
+          </button>
+        </div>
+      </header>
+
+      <section class="viewer" id="viewer" aria-live="polite">
+        <div class="algo-header">
+          <div class="algo-title-group">
+            <div class="algo-meta-row">
+              <span class="category-pill" id="algo-category"></span>
+              <span class="file-pill" id="algo-path"></span>
+              <span class="lines-pill" id="algo-lines"></span>
+            </div>
+            <h2 class="algo-name" id="algo-name">Select an algorithm</h2>
+          </div>
+          <div class="algo-actions">
+            <button class="ghost-btn" id="wrap-toggle" type="button" aria-pressed="false">
+              Wrap: Off
+            </button>
+            <button class="primary-btn" id="copy-btn" type="button">
+              Copy Code
+            </button>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-scroll" id="code-scroll">
+            <pre class="code-block" id="code-block"><code id="code-content"></code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="data/algorithms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
